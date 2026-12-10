@@ -1,12 +1,5 @@
 import { Activity, Clock, Pencil, Play, Trash2 } from 'lucide-react';
 
-/**
- * TODO(Code0 - Task 3):
- * Enhance this table with Code0:
- * 1. Format lastCheckedAt nicely (e.g., relative time or locale string) and show lastError tooltip/caption when DOWN.
- * 2. Show per-row loading state ("Checking...") on the Run Check button using checkingIds[service._id].
- * 3. Add a clear visual status dot + HTTP code pill (e.g., "200 • 145 ms").
- */
 export function ServiceList({
   services,
   loading,
@@ -59,9 +52,16 @@ export function ServiceList({
                     <Activity size={12} />
                     {service.status}
                   </span>
+                  {service.status === 'DOWN' && service.lastError && (
+                    <div className="down-error" title={service.lastError}>
+                      {service.lastError}
+                    </div>
+                  )}
                 </td>
                 <td>
-                  {typeof service.lastLatencyMs === 'number'
+                  {service.lastStatusCode && typeof service.lastLatencyMs === 'number'
+                    ? `${service.lastStatusCode} • ${service.lastLatencyMs} ms`
+                    : typeof service.lastLatencyMs === 'number'
                     ? `${service.lastLatencyMs} ms`
                     : '—'}
                 </td>

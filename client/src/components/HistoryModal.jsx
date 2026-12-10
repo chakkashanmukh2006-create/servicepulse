@@ -2,13 +2,6 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { fetchServiceLogs } from '../api/servicesApi.js';
 
-/**
- * TODO(Code0 - Task 3):
- * Enhance this modal with Code0:
- * - Display a clean summary bar (Uptime %, total checks shown, expected status, timeout)
- * - Render a clean table of the last 20 logs (Timestamp, Status badge, HTTP Code, Latency, Error Message)
- * - Handle loading and error states cleanly.
- */
 export function HistoryModal({ service, onClose }) {
   const [logs, setLogs] = useState([]);
   const [uptimePercent, setUptimePercent] = useState(null);
@@ -61,13 +54,14 @@ export function HistoryModal({ service, onClose }) {
           <div className="empty-state">Loading check history...</div>
         ) : (
           <div>
-            <p style={{ marginTop: 0, color: 'var(--muted)' }}>
-              Recent Uptime:{' '}
-              <strong style={{ color: 'var(--text)' }}>
+            <div className="info-bar">
+              <span>Recent Uptime: </span>
+              <strong>
                 {uptimePercent !== null ? `${uptimePercent}%` : 'No checks yet'}
-              </strong>{' '}
-              ({logs.length} checks)
-            </p>
+              </strong>
+              <span> ({logs.length} checks)</span>
+              <span className="muted-url"> • Expected Status: {service.expectedStatus}, Timeout: {service.timeoutMs} ms</span>
+            </div>
 
             {logs.length === 0 ? (
               <div className="empty-state">No check logs recorded yet. Click Run Check first.</div>

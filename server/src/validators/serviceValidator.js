@@ -34,8 +34,16 @@ const fullSchema = z.object({
   timeoutMs: timeoutMsSchema.optional().default(3000),
 });
 
+const partialSchema = z.object({
+  name: nameSchema.optional(),
+  url: urlSchema.optional(),
+  method: methodSchema.optional(),
+  expectedStatus: expectedStatusSchema.optional(),
+  timeoutMs: timeoutMsSchema.optional(),
+});
+
 export function validateServiceInput(payload, { partial = false } = {}) {
-  if (!payload || typeof payload !== 'object') {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new AppError('Request body must be a JSON object', 400);
   }
 
@@ -45,27 +53,14 @@ export function validateServiceInput(payload, { partial = false } = {}) {
   }
 
   try {
-    if (partial) {
-      // For partial updates, use zodPartial() to make all fields optional
-      const partialSchema = fullSchema.partial();
-      const parsed = partialSchema.parse(payload);
-      return parsed;
-    } else {
-      fullSchema.parse(payload);
-    }
+    return partial ? partialSchema.parse(payload) : fullSchema.parse(payload);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const details = error.errors.map((err) => {
-        const pathStr = err.path.length ? `${err.path.join('.')}: ` : '';
-        return {
-          path: err.path.join('.'),
-          message: pathStr + err.message,
-        };
-      });
+      const details = error.errors.map((err) =>
+        err.path.length ? `${err.path.join('.')}: ${err.message}` : err.message
+      );
       throw new AppError('Validation failed', 400, details);
     }
     throw error;
   }
-
-  return payload;
 }

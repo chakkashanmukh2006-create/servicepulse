@@ -294,3 +294,27 @@ tr:last-child td {
   font-size: 0.82rem;
   word-break: break-all;
 }
+
+.down-error {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: #fca5a5;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info-bar {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.info-bar strong {
+  color: var(--text);
+}
