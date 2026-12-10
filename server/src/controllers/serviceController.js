@@ -90,6 +90,29 @@ export async function deleteService(req, res, next) {
   }
 }
 
+async function executeAndSaveCheck(service) {
+  const result = await runEndpointCheck(service);
+  const checkedAt = new Date();
+
+  const log = await CheckLog.create({
+    serviceId: service._id,
+    status: result.status,
+    statusCode: result.statusCode,
+    latencyMs: result.latencyMs,
+    errorMessage: result.errorMessage,
+    checkedAt,
+  });
+
+  service.status = result.status;
+  service.lastStatusCode = result.statusCode;
+  service.lastLatencyMs = result.latencyMs;
+  service.lastError = result.errorMessage;
+  service.lastCheckedAt = checkedAt;
+  await service.save();
+
+  return { service, log };
+}
+
 export async function triggerHealthCheck(req, res, next) {
   try {
     const service = await Service.findById(req.params.id);
@@ -97,26 +120,25 @@ export async function triggerHealthCheck(req, res, next) {
       throw new AppError('Service not found', 404);
     }
 
-    const result = await runEndpointCheck(service);
-    const checkedAt = new Date();
+    const { service: updated, log } = await executeAndSaveCheck(service);
+    res.json({ service: updated, log });
+  } catch (err) {
+    next(err);
+  }
+}
 
-    const log = await CheckLog.create({
-      serviceId: service._id,
-      status: result.status,
-      statusCode: result.statusCode,
-      latencyMs: result.latencyMs,
-      errorMessage: result.errorMessage,
-      checkedAt,
-    });
+export async function checkAllServices(_req, res, next) {
+  try {
+    const services = await Service.find({});
+    const settled = await Promise.allSettled(
+      services.map((service) => executeAndSaveCheck(service))
+    );
 
-    service.status = result.status;
-    service.lastStatusCode = result.statusCode;
-    service.lastLatencyMs = result.latencyMs;
-    service.lastError = result.errorMessage;
-    service.lastCheckedAt = checkedAt;
-    await service.save();
+    const checked = settled
+      .filter((item) => item.status === 'fulfilled')
+      .map((item) => item.value.service);
 
-    res.json({ service, log });
+    res.json({ checkedCount: checked.length, services: checked });
   } catch (err) {
     next(err);
   }

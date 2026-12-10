@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Plus, RefreshCw } from 'lucide-react';
+import { Activity, Plus, RefreshCw, Timer } from 'lucide-react';
 import {
   createService,
   deleteService,
   fetchServices,
+  runAllServiceChecks,
   runServiceCheck,
   updateService,
 } from './api/servicesApi.js';
@@ -11,6 +12,37 @@ import { SummaryCards } from './components/SummaryCards.jsx';
 import { ServiceList } from './components/ServiceList.jsx';
 import { ServiceFormModal } from './components/ServiceFormModal.jsx';
 import { HistoryModal } from './components/HistoryModal.jsx';
+
+const DEMO_ENDPOINTS = [
+  {
+    name: 'JSONPlaceholder API',
+    url: 'https://jsonplaceholder.typicode.com/todos/1',
+    method: 'GET',
+    expectedStatus: 200,
+    timeoutMs: 3000,
+  },
+  {
+    name: 'HTTPBin Healthy',
+    url: 'https://httpbin.org/status/200',
+    method: 'GET',
+    expectedStatus: 200,
+    timeoutMs: 3000,
+  },
+  {
+    name: 'HTTPBin Failure (500)',
+    url: 'https://httpbin.org/status/500',
+    method: 'GET',
+    expectedStatus: 200,
+    timeoutMs: 3000,
+  },
+  {
+    name: 'HTTPBin Slow Timeout',
+    url: 'https://httpbin.org/delay/5',
+    method: 'GET',
+    expectedStatus: 200,
+    timeoutMs: 2000,
+  },
+];
 
 export default function App() {
   const [services, setServices] = useState([]);
@@ -22,6 +54,8 @@ export default function App() {
 
   const [checkingIds, setCheckingIds] = useState({});
   const [checkingAll, setCheckingAll] = useState(false);
+  const [autoCheck, setAutoCheck] = useState(false);
+  const [seeding, setSeeding] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingService, setEditingService] = useState(null);
@@ -44,6 +78,27 @@ export default function App() {
   useEffect(() => {
     loadServices();
   }, [loadServices]);
+
+  const handleCheckAll = useCallback(async () => {
+    setError('');
+    setCheckingAll(true);
+    try {
+      await runAllServiceChecks();
+      await loadServices();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCheckingAll(false);
+    }
+  }, [loadServices]);
+
+  useEffect(() => {
+    if (!autoCheck) return;
+    const timer = setInterval(() => {
+      handleCheckAll();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [autoCheck, handleCheckAll]);
 
   async function handleSaveService(payload) {
     setSubmitting(true);
@@ -74,17 +129,17 @@ export default function App() {
     }
   }
 
-  async function handleCheckAll() {
-    if (!services.length) return;
+  async function handleLoadDemo() {
     setError('');
-    setCheckingAll(true);
+    setSeeding(true);
     try {
-      await Promise.all(services.map((s) => runServiceCheck(s._id)));
+      await Promise.all(DEMO_ENDPOINTS.map((ep) => createService(ep)));
+      await runAllServiceChecks();
       await loadServices();
     } catch (err) {
       setError(err.message);
     } finally {
-      setCheckingAll(false);
+      setSeeding(false);
     }
   }
 
@@ -111,6 +166,16 @@ export default function App() {
         </div>
 
         <div className="actions-row">
+          <button
+            type="button"
+            className={`btn ${autoCheck ? 'btn-active' : ''}`}
+            disabled={services.length === 0}
+            onClick={() => setAutoCheck((prev) => !prev)}
+          >
+            <Timer size={15} />
+            {autoCheck ? 'Auto-Check: 30s ON' : 'Auto-Check: OFF'}
+          </button>
+
           <button
             type="button"
             className="btn"
@@ -171,6 +236,8 @@ export default function App() {
         }}
         onDelete={handleDelete}
         onViewHistory={(svc) => setHistoryService(svc)}
+        onLoadDemo={!search && statusFilter === 'ALL' ? handleLoadDemo : null}
+        seeding={seeding}
       />
 
       <ServiceFormModal

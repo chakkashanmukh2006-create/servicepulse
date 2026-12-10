@@ -66,32 +66,61 @@ export function HistoryModal({ service, onClose }) {
             {logs.length === 0 ? (
               <div className="empty-state">No check logs recorded yet. Click Run Check first.</div>
             ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Time</th>
-                      <th>Status</th>
-                      <th>Code</th>
-                      <th>Latency</th>
-                      <th>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {logs.map((log) => (
-                      <tr key={log._id}>
-                        <td>{new Date(log.checkedAt).toLocaleTimeString()}</td>
-                        <td>
-                          <span className={`badge badge-${log.status}`}>{log.status}</span>
-                        </td>
-                        <td>{log.statusCode ?? '—'}</td>
-                        <td>{log.latencyMs} ms</td>
-                        <td className="muted-url">{log.errorMessage || 'OK'}</td>
+              <>
+                <div
+                  className="latency-chart"
+                  aria-label="Recent check latency bars"
+                >
+                  {[...logs].reverse().map((log) => {
+                    const maxLatency = Math.max(
+                      ...logs.map((item) => item.latencyMs || 0),
+                      200
+                    );
+                    const heightPct = Math.max(
+                      14,
+                      Math.round(((log.latencyMs || 0) / maxLatency) * 100)
+                    );
+
+                    return (
+                      <div
+                        key={log._id}
+                        className={`latency-bar latency-bar-${log.status}`}
+                        style={{ height: `${heightPct}%` }}
+                        title={`${log.status} • ${log.latencyMs} ms at ${new Date(
+                          log.checkedAt
+                        ).toLocaleTimeString()}`}
+                      />
+                    );
+                  })}
+                </div>
+
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Code</th>
+                        <th>Latency</th>
+                        <th>Details</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {logs.map((log) => (
+                        <tr key={log._id}>
+                          <td>{new Date(log.checkedAt).toLocaleTimeString()}</td>
+                          <td>
+                            <span className={`badge badge-${log.status}`}>{log.status}</span>
+                          </td>
+                          <td>{log.statusCode ?? '—'}</td>
+                          <td>{log.latencyMs} ms</td>
+                          <td className="muted-url">{log.errorMessage || 'OK'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}

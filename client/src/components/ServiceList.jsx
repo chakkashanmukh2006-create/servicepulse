@@ -8,6 +8,8 @@ export function ServiceList({
   onEdit,
   onDelete,
   onViewHistory,
+  onLoadDemo,
+  seeding,
 }) {
   if (loading) {
     return <div className="card empty-state">Loading monitored endpoints...</div>;
@@ -16,7 +18,19 @@ export function ServiceList({
   if (!services.length) {
     return (
       <div className="card empty-state">
-        No endpoints match your filter. Click <strong>+ Add Service</strong> to monitor your first API.
+        <p style={{ marginTop: 0 }}>
+          No endpoints match your filter. Click <strong>+ Add Service</strong> to monitor your first API.
+        </p>
+        {onLoadDemo && (
+          <button
+            type="button"
+            className="btn"
+            disabled={seeding}
+            onClick={onLoadDemo}
+          >
+            {seeding ? 'Loading Demo Endpoints...' : 'Load Demo Endpoints'}
+          </button>
+        )}
       </div>
     );
   }

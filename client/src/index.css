@@ -318,3 +318,44 @@ tr:last-child td {
 .info-bar strong {
   color: var(--text);
 }
+
+.btn-active {
+  border-color: var(--up);
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.latency-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 58px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.latency-bar {
+  flex: 1;
+  min-width: 8px;
+  border-radius: 4px 4px 2px 2px;
+  transition: opacity 0.15s ease;
+}
+
+.latency-bar:hover {
+  opacity: 0.8;
+}
+
+.latency-bar-UP {
+  background: var(--up);
+}
+
+.latency-bar-DEGRADED {
+  background: var(--degraded);
+}
+
+.latency-bar-DOWN {
+  background: var(--down);
+}

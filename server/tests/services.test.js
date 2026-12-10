@@ -5,6 +5,9 @@ import { createApp } from '../src/app.js';
 import { validateServiceInput } from '../src/validators/serviceValidator.js';
 import { runEndpointCheck } from '../src/services/healthChecker.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
+import { checkAllServices } from '../src/controllers/serviceController.js';
+import { Service } from '../src/models/Service.js';
+import { CheckLog } from '../src/models/CheckLog.js';
 
 const app = createApp();
 
@@ -68,8 +71,16 @@ test('runEndpointCheck returns UP, DOWN on status mismatch, and DOWN on timeout'
   const originalFetch = global.fetch;
 
   try {
-    // 1. Matching 200 -> UP
-    global.fetch = async () => ({ status: 200 });
+    // 1. Matching 200 -> UP and unread body stream canceled
+    let canceled = false;
+    global.fetch = async () => ({
+      status: 200,
+      body: {
+        cancel: async () => {
+          canceled = true;
+        },
+      },
+    });
     const upResult = await runEndpointCheck({
       url: 'https://example.com',
       method: 'GET',
@@ -79,6 +90,7 @@ test('runEndpointCheck returns UP, DOWN on status mismatch, and DOWN on timeout'
     assert.equal(upResult.status, 'UP');
     assert.equal(upResult.statusCode, 200);
     assert.equal(upResult.errorMessage, null);
+    assert.equal(canceled, true);
 
     // 2. Status mismatch -> DOWN
     global.fetch = async () => ({ status: 503 });
@@ -133,4 +145,61 @@ test('errorHandler returns 400 JSON for Mongoose CastError', () => {
   errorHandler(castError, {}, mockRes, () => {});
   assert.equal(statusCode, 400);
   assert.equal(jsonBody.error, 'Invalid service ID format');
+});
+
+test('checkAllServices checks all endpoints and updates each service', async () => {
+  const originalFind = Service.find;
+  const originalLogCreate = CheckLog.create;
+  const originalFetch = global.fetch;
+
+  const fakeServices = [
+    {
+      _id: 'svc-1',
+      url: 'https://ok.example.com',
+      method: 'GET',
+      expectedStatus: 200,
+      timeoutMs: 2000,
+      save: async () => {},
+    },
+    {
+      _id: 'svc-2',
+      url: 'https://fail.example.com',
+      method: 'GET',
+      expectedStatus: 200,
+      timeoutMs: 2000,
+      save: async () => {},
+    },
+  ];
+
+  let logsCreated = 0;
+  Service.find = async () => fakeServices;
+  CheckLog.create = async (doc) => {
+    logsCreated += 1;
+    return doc;
+  };
+  global.fetch = async (url) => ({
+    status: url.includes('fail') ? 500 : 200,
+  });
+
+  let jsonBody = null;
+  const mockRes = {
+    json(body) {
+      jsonBody = body;
+      return this;
+    },
+  };
+
+  try {
+    await checkAllServices({}, mockRes, (err) => {
+      throw err;
+    });
+    assert.equal(jsonBody.checkedCount, 2);
+    assert.equal(logsCreated, 2);
+    assert.equal(fakeServices[0].status, 'UP');
+    assert.equal(fakeServices[1].status, 'DOWN');
+  } finally {
+    Service.find = originalFind;
+    CheckLog.create = originalLogCreate;
+    global.fetch = originalFetch;
+  }
 });

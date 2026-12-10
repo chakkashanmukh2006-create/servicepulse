@@ -53,6 +53,12 @@ export function runServiceCheck(id) {
   });
 }
 
+export function runAllServiceChecks() {
+  return request('/services/check-all', {
+    method: 'POST',
+  });
+}
+
 export function fetchServiceLogs(id) {
   return request(`/services/${id}/logs`);
 }

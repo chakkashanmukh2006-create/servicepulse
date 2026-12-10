@@ -16,6 +16,8 @@ export async function runEndpointCheck(service) {
       signal: controller.signal,
     });
     const statusCode = response.status;
+    // Close unread body stream since only status code and latency are needed
+    await response.body?.cancel?.();
     const latencyMs = Math.round(performance.now() - start);
 
     if (statusCode === service.expectedStatus) {
